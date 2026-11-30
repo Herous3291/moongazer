@@ -47,13 +47,7 @@ pub struct Icons {
 
 impl Icons {
     pub fn new() -> reqwest::Result<Self> {
-        // reqwest is built without a crypto provider; the updater installs
-        // this same one before its requests, and the first install wins.
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let client = Client::builder()
-            .user_agent(USER_AGENT)
-            .timeout(TIMEOUT)
-            .build()?;
+        let client = crate::http::client(USER_AGENT, TIMEOUT)?;
         Ok(Self {
             client,
             missing: Mutex::default(),

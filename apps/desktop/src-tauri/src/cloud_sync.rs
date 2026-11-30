@@ -366,11 +366,7 @@ fn normalize_url(raw: &str) -> Result<String, CloudSyncError> {
 }
 
 fn client() -> Result<Client, CloudSyncError> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(REQUEST_TIMEOUT)
-        .build()
+    crate::http::client(USER_AGENT, REQUEST_TIMEOUT)
         .map_err(|err| CloudSyncError::Network(err.to_string()))
 }
 

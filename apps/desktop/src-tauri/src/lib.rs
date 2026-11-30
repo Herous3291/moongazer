@@ -10,6 +10,7 @@ mod capture;
 mod cloud_sync;
 #[cfg(desktop)]
 mod data_location;
+mod http;
 mod icons;
 mod logging;
 mod planner;
@@ -60,21 +61,23 @@ pub fn run() {
     // and a panic in a background thread would otherwise leave a half-working
     // app behind. Only decoding may fail alone: auto sync then shows it as
     // interrupted.
-    let default_hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        default_hook(info);
-        #[cfg(desktop)]
-        if std::thread::current().name() == Some(capture::DECODER_THREAD) {
-            tracing::error!(
-                message = info.payload_as_str().unwrap_or(""),
-                "decoding panicked"
-            );
-            return;
-        }
-        tracing::error!(%info, "panicked");
-        // The location is a path on the build machine; it goes to the log only.
-        fatal(info.payload_as_str().unwrap_or("unknown error"));
-    }));
+    #[cfg(desktop)]
+    {
+        let default_hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            default_hook(info);
+            if std::thread::current().name() == Some(capture::DECODER_THREAD) {
+                tracing::error!(
+                    message = info.payload_as_str().unwrap_or(""),
+                    "decoding panicked"
+                );
+                return;
+            }
+            tracing::error!(%info, "panicked");
+            // The location is a path on the build machine; it goes to the log only.
+            fatal(info.payload_as_str().unwrap_or("unknown error"));
+        }));
+    }
 
     #[cfg(windows)]
     if !webview2::check() {
@@ -124,8 +127,19 @@ pub fn run() {
         .manage(mode)
         .manage(update::Pending::default());
 
+    #[cfg(desktop)]
+    let icons = icons::Icons::new().unwrap_or_else(|err| fatal(&err.to_string()));
+    #[cfg(mobile)]
+    let icons = match icons::Icons::new() {
+        Ok(icons) => icons,
+        Err(err) => {
+            tracing::error!(error = %err, "initializing icons failed");
+            return;
+        }
+    };
+
     let builder = builder
-        .manage(icons::Icons::new().unwrap_or_else(|err| fatal(&err.to_string())))
+        .manage(icons)
         .register_asynchronous_uri_scheme_protocol(icons::SCHEME, icons::protocol)
         .setup(move |app| {
             let guard = logging::init(&app.path().app_log_dir()?)?;
@@ -280,7 +294,10 @@ pub fn run() {
                 on_exit(_app);
             }
         }),
+        #[cfg(desktop)]
         Err(err) => fatal(&err.to_string()),
+        #[cfg(mobile)]
+        Err(err) => tracing::error!(error = %err, "building app failed"),
     }
 }
 
@@ -333,7 +350,7 @@ fn fatal(detail: &str) -> ! {
     std::process::exit(1)
 }
 
-#[cfg(not(windows))]
+#[cfg(all(desktop, not(windows)))]
 fn fatal(detail: &str) -> ! {
     tracing::error!(detail, "fatal error");
     std::process::exit(1)
