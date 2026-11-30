@@ -30,16 +30,20 @@ export function CharacterRail({
     const item = items.current.get(selected)
     if (!box || !item) return
     // By hand rather than scrollIntoView, which may scroll the page as well:
-    // only the column should move.
+    // only the column or strip should move.
     const margin = 8
-    const top = item.offsetTop - margin
-    const bottom = item.offsetTop + item.offsetHeight + margin - box.clientHeight
-    const target = Math.min(Math.max(box.scrollTop, bottom), top)
-    if (target !== box.scrollTop) {
-      box.scrollTo({
-        top: target,
-        behavior: scrolled.current && motionAllowed() ? "smooth" : "instant",
-      })
+    const behavior = scrolled.current && motionAllowed() ? "smooth" : "instant"
+    const horizontal = box.scrollWidth > box.clientWidth && box.clientHeight <= box.scrollHeight
+    if (horizontal) {
+      const left = item.offsetLeft - margin
+      const right = item.offsetLeft + item.offsetWidth + margin - box.clientWidth
+      const target = Math.min(Math.max(box.scrollLeft, right), left)
+      if (target !== box.scrollLeft) box.scrollTo({ left: target, behavior })
+    } else {
+      const top = item.offsetTop - margin
+      const bottom = item.offsetTop + item.offsetHeight + margin - box.clientHeight
+      const target = Math.min(Math.max(box.scrollTop, bottom), top)
+      if (target !== box.scrollTop) box.scrollTo({ top: target, behavior })
     }
     scrolled.current = true
   }, [selected])
@@ -51,7 +55,7 @@ export function CharacterRail({
     <nav
       ref={nav}
       aria-label={text.characterDetail.switcher}
-      className="glass sticky top-6 flex max-h-[calc(100vh-129px)] w-[74px] flex-none flex-col items-center gap-2 overflow-y-auto overflow-x-hidden rounded-[16px] border border-border bg-surface px-2 py-[9px] [scrollbar-width:none]!"
+      className="glass flex w-full flex-none flex-row items-center gap-2 overflow-x-auto overflow-y-hidden rounded-[14px] border border-border bg-surface px-2.5 py-2 [scrollbar-width:none]! min-[900px]:sticky min-[900px]:top-6 min-[900px]:max-h-[calc(100vh-129px)] min-[900px]:w-[74px] min-[900px]:flex-col min-[900px]:overflow-y-auto min-[900px]:overflow-x-hidden min-[900px]:rounded-[16px] min-[900px]:px-2 min-[900px]:py-[9px]"
     >
       {characters.map(character => {
         const name = characterData(character.key).name

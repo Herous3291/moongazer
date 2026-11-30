@@ -90,20 +90,20 @@ function Detail({ account, character, previous }: Props) {
           key,
         )}
       />
-      <div className="flex flex-wrap items-start gap-4">
+      <div className="flex flex-col gap-4 min-[900px]:flex-row min-[900px]:items-start">
         <CharacterRail characters={order} selected={key} />
         {/* Keyed, so each character's cards are new and rise in through the
             page's entrance styles. Those move the glass panels themselves:
             opacity on an ancestor would cut them off from the glow behind. */}
-        <div key={key} className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+        <div key={key} className="flex w-full min-w-0 flex-1 flex-col gap-4">
           <InfoCard character={character} info={account.characterInfo.get(key)} />
-          <div className="flex flex-wrap items-start gap-4">
-            <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-4">
+          <div className="flex flex-col gap-4 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:items-start">
+            <div className="flex w-full min-w-0 flex-col gap-4 min-[900px]:w-auto min-[900px]:flex-[1_1_340px]">
               <ConstellationCard character={character} />
               <TalentsCard character={character} />
               <WeaponCard weapon={weapon} />
             </div>
-            <div className="flex min-w-0 flex-[1.5_1_480px] flex-col gap-4">
+            <div className="flex w-full min-w-0 flex-col gap-4 min-[900px]:w-auto min-[900px]:flex-[1.5_1_480px]">
               <StatsCard character={character} weapon={weapon} artifacts={artifacts} />
               <ArtifactsCard artifacts={artifacts} />
               {changes !== undefined && <ChangesCard changes={changes} />}

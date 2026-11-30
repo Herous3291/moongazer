@@ -59,7 +59,7 @@ export function RecordsView({ uid, name, records, pools, snapshot, account }: Pr
           <button
             type="button"
             onClick={() => useWishStore.getState().setDisplayOpen(true)}
-            className="h-[26px] cursor-pointer self-start rounded-[8px] border border-border border-dashed px-2.5 text-[12px] text-muted hover:text-foreground"
+            className="min-h-[26px] cursor-pointer self-start rounded-[8px] border border-border border-dashed px-2.5 py-1 text-left text-[12px] text-muted leading-snug hover:text-foreground"
           >
             {t.display.hidden(
               hidden.length,

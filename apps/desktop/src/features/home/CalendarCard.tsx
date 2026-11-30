@@ -37,7 +37,7 @@ export function CalendarCard({ account, now }: Props) {
           {h.version(serverMonthDay(version.start), serverMonthDay(version.end))}
         </Tip>
       </div>
-      <div className="flex flex-col">
+      <div className="hidden md:flex md:flex-col">
         <Line>
           <span aria-hidden className="relative h-5">
             {weeks.map(day => (
@@ -55,7 +55,56 @@ export function CalendarCard({ account, now }: Props) {
           <Row key={item.key} item={item} at={at} now={now} ticks={weeks.map(at)} />
         ))}
       </div>
+      <div className="flex flex-col gap-2 md:hidden">
+        {items.map(item => (
+          <MobileRow key={item.key} item={item} now={now} />
+        ))}
+      </div>
     </Panel>
+  )
+}
+
+function MobileRow({ item, now }: { item: CalendarItem; now: number }) {
+  const name = itemName(item)
+  const left =
+    item.start > now ? h.starts(serverMonthDay(item.start)) : formatCountdown(item.end - now)
+  const span = item.end - item.start
+  const progress = span > 0 ? Math.min(1, Math.max(0, (now - item.start) / span)) : 0
+  const burstFrom =
+    item.burst && span > 0 ? Math.min(1, Math.max(0, (item.burst.start - item.start) / span)) : 0
+  const burstTo =
+    item.burst && span > 0 ? Math.min(1, Math.max(0, (item.burst.end - item.start) / span)) : 0
+  return (
+    <div className="glass-inset flex flex-col gap-1.5 rounded-[10px] bg-surface-secondary/70 px-3 py-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="truncate font-medium text-[13px]">{name}</span>
+        <span className="tabular shrink-0 text-[12px] text-muted">{left}</span>
+      </div>
+      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-default/60">
+        {progress > 0 && (
+          <span
+            aria-hidden
+            className="absolute inset-y-0 left-0 rounded-full bg-accent"
+            style={{ width: `${progress * 100}%` }}
+          />
+        )}
+        {item.burst && burstTo > burstFrom && (
+          <span
+            aria-hidden
+            className="absolute inset-y-0 rounded-full bg-amber-400/75"
+            style={{ left: `${burstFrom * 100}%`, width: `${(burstTo - burstFrom) * 100}%` }}
+          />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 text-[11px] text-muted tabular">
+        <span>{`${serverMonthDay(item.start)} – ${serverMonthDay(item.end)}`}</span>
+        {item.burst && (
+          <span>
+            {`${h.burst} ${serverMonthDay(item.burst.start)} – ${serverMonthDay(item.burst.end)}`}
+          </span>
+        )}
+      </div>
+    </div>
   )
 }
 

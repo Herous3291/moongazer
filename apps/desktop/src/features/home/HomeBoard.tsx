@@ -43,9 +43,9 @@ function Header({ now }: { now: number }) {
   const { month, day, weekday } = gameDate(now)
   const version = versionSpan(now)
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+    <header className="flex flex-col items-center gap-3 text-center md:flex-row md:flex-wrap md:items-end md:justify-between md:gap-x-8 md:text-left">
       <h1 className="font-semibold text-[20px] leading-[1.3]">{h.date(month, day, weekday)}</h1>
-      <div className="flex flex-wrap gap-x-8 gap-y-2">
+      <div className="grid w-full grid-cols-3 gap-2 md:flex md:w-auto md:flex-wrap md:gap-x-8 md:gap-y-2">
         <Countdown label={h.dailyReset} at={nextDailyReset(now)} now={now} />
         <Countdown label={h.weeklyReset} at={nextWeeklyReset(now)} now={now} />
         <Countdown
@@ -63,9 +63,13 @@ type CountdownProps = { label: string; at: number; now: number; tip?: string }
 
 function Countdown({ label, at, now, tip }: CountdownProps) {
   return (
-    <Tip as="div" content={tip ?? formatDateTime(at)} className="flex flex-col items-end">
+    <Tip
+      as="div"
+      content={tip ?? formatDateTime(at)}
+      className="flex flex-col items-center text-center md:items-end md:text-right"
+    >
       <span className="text-[12px] text-muted">{label}</span>
-      <span className="tabular font-semibold text-[22px] leading-tight">
+      <span className="tabular whitespace-nowrap font-semibold text-[16px] leading-tight sm:text-[19px] md:text-[22px]">
         {formatCountdown(at - now)}
       </span>
     </Tip>

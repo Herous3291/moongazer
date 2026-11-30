@@ -23,6 +23,13 @@ const LONG_GAP = 12
 const ORDER = VERSIONS.map((_, i) => i).toReversed()
 const major = (index: number) => VERSIONS[index]?.split(".")[0]
 
+type Appearance = {
+  versionIndex: number
+  version: string
+  first: boolean
+  second: boolean
+}
+
 type Row = {
   itemId: number
   name: string
@@ -34,6 +41,7 @@ type Row = {
   /** Versions since last featured; -1 for one now in the standard wish. */
   gap: number
   halves: Set<string>
+  appearances: Appearance[]
 }
 
 /**
@@ -56,6 +64,14 @@ export function HistoryView({ account }: { account: Account | undefined }) {
           kind === "characters"
             ? account?.characters.find(c => c.key === key)?.constellation
             : undefined
+        const halves = new Set(item.times.map(time => `${time.version}-${time.half}`))
+        const appearances = ORDER.flatMap(index => {
+          const first = halves.has(`${index}-0`)
+          const secondHalf = halves.has(`${index}-1`)
+          return first || secondHalf
+            ? [{ versionIndex: index, version: VERSIONS[index] ?? "", first, second: secondHalf }]
+            : []
+        })
         return {
           itemId: item.itemId,
           ...itemView(item.itemId),
@@ -63,7 +79,8 @@ export function HistoryView({ account }: { account: Account | undefined }) {
           count: item.times.length,
           last,
           gap: star === "5" && item.standard ? -1 : latest - last,
-          halves: new Set(item.times.map(time => `${time.version}-${time.half}`)),
+          halves,
+          appearances,
         }
       })
     const byName = (a: Row, b: Row) => a.name.localeCompare(b.name, "zh")
@@ -107,9 +124,79 @@ export function HistoryView({ account }: { account: Account | undefined }) {
           </FilterChip>
         ))}
       </div>
+      <div className="flex flex-col gap-2.5 md:hidden">
+        {rows.map(row => (
+          <div
+            key={row.itemId}
+            className="glass flex flex-col gap-2 rounded-[12px] border border-border bg-surface p-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <GameIcon
+                  icon={row.icon}
+                  label={row.name}
+                  className={cn(
+                    "size-8 flex-none rounded-[8px] text-[11px]",
+                    iconTone(Number(star)),
+                  )}
+                />
+                <span className="truncate font-medium text-[14px]">{row.name}</span>
+                {row.owned !== undefined && (
+                  <span
+                    title={t.owned}
+                    className="flex-none rounded-[4px] bg-(--accent-soft) px-[5px] text-(--accent-text) text-[10px] leading-[15px]"
+                  >
+                    C{row.owned}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-none items-center gap-2 text-[12px] tabular">
+                <span className="text-muted">{row.count}</span>
+                <span
+                  className={cn(
+                    row.gap < 0
+                      ? "text-muted"
+                      : row.gap === 0
+                        ? "text-(--accent-text)"
+                        : row.gap >= LONG_GAP && "text-(--warn)",
+                  )}
+                >
+                  {row.gap < 0 ? t.standard : row.gap === 0 ? t.current : t.versions(row.gap)}
+                </span>
+              </div>
+            </div>
+            {row.appearances.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {row.appearances.map(appearance => (
+                  <span
+                    key={appearance.versionIndex}
+                    className="inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface-secondary/70 px-1.5 py-0.5 text-[11px] tabular"
+                  >
+                    <span aria-hidden className="flex gap-px">
+                      <span
+                        className={cn(
+                          "h-3 w-1.5 rounded-[1.5px]",
+                          appearance.first ? fill : "bg-surface-secondary",
+                        )}
+                      />
+                      <span
+                        className={cn(
+                          "h-3 w-1.5 rounded-[1.5px]",
+                          appearance.second ? fill : "bg-surface-secondary",
+                        )}
+                      />
+                    </span>
+                    <span>{appearance.version}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
       <section
         aria-label={t.table}
-        className="glass flex min-h-[240px] flex-1 flex-col overflow-hidden rounded-[14px] border border-border bg-surface"
+        className="glass hidden min-h-[240px] flex-1 flex-col overflow-hidden rounded-[14px] border border-border bg-surface md:flex"
       >
         <div
           {...handlers}

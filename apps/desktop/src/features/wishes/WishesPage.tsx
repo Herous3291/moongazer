@@ -74,22 +74,24 @@ export function WishesPage() {
     <div
       className={cn(
         "mx-auto flex max-w-[1240px] flex-col gap-4 p-6",
-        view === "history" && "h-full",
+        view === "history" && "md:h-full",
       )}
     >
       {/* The same header in every view, with the title giving way, so the views never move;
           a view's own buttons are in the view. */}
-      <header className="flex items-center gap-5">
+      <header className="flex flex-col gap-2.5 md:flex-row md:items-center md:gap-5">
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="truncate font-semibold text-[20px] leading-[1.3]">{t.views[view]}</h1>
           {subtitle && <span className="truncate text-[12px] text-muted tabular">{line}</span>}
         </div>
-        <Segmented
-          label={t.viewLabel}
-          value={view}
-          options={VIEWS.map(v => ({ value: v, label: t.views[v] }))}
-          onPick={v => navigate("wishes", v === "records" ? undefined : v)}
-        />
+        <div className="w-full overflow-x-auto [scrollbar-width:none] md:w-auto md:flex-none">
+          <Segmented
+            label={t.viewLabel}
+            value={view}
+            options={VIEWS.map(v => ({ value: v, label: t.views[v] }))}
+            onPick={v => navigate("wishes", v === "records" ? undefined : v)}
+          />
+        </div>
       </header>
       {snapshot === undefined && <Notice title={t.noAccount} />}
       {snapshot && uid === null && <Notice title={t.noUid} />}

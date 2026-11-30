@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import { Trophy } from "lucide-react"
-import { memo, useMemo } from "react"
+import { ChevronDown, Trophy, X } from "lucide-react"
+import { memo, useEffect, useMemo, useState } from "react"
 import { Bar } from "@/components/Bar"
 import { CheckboxField } from "@/components/CheckboxField"
 import { EmptyState } from "@/components/EmptyState"
@@ -191,64 +191,140 @@ function Body({ view }: { view: AchievementView }) {
 
 type GoalsProps = { view: AchievementView; goal: number | null; hits: Set<number> }
 
+type GoalRow = { id: number | null; name: string; icon?: string; done: number; total: number }
+
+function GoalIcon({ row }: { row: GoalRow }) {
+  return row.icon ? (
+    <GameIcon icon={row.icon} label={row.name} className="size-7 text-[11px]" glyph />
+  ) : (
+    <span
+      aria-hidden
+      className="flex size-7 flex-none items-center justify-center text-(--accent-text)"
+    >
+      <Trophy size={16} />
+    </span>
+  )
+}
+
 function Goals({ view, goal, hits }: GoalsProps) {
   const { setGoal } = useAchievementListStore.getState()
+  const [sheetOpen, setSheetOpen] = useState(false)
   // Scrolled to the top again so a long list does not open halfway.
   const scrollTop = () => {
     const areas = ['section[data-page="collection"]', "[data-achievement-list]"]
     for (const area of document.querySelectorAll(areas.join(", "))) area.scrollTop = 0
   }
-  const rows: { id: number | null; name: string; icon?: string; done: number; total: number }[] = [
+  useEffect(() => {
+    if (!sheetOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSheetOpen(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [sheetOpen])
+  const rows: GoalRow[] = [
     { id: null, name: t.allGoals, done: view.done, total: view.total },
     ...ACHIEVEMENT_GOALS.flatMap(g => {
       const counts = view.goals.get(g.id)
       return counts && hits.has(g.id) ? [{ id: g.id, name: g.name, icon: g.icon, ...counts }] : []
     }),
   ]
+  const selectedRow = rows.find(r => r.id === goal) ?? rows[0]
+  const renderRows = (closeOnPick: boolean) =>
+    rows.map(row => {
+      const current = row.id === goal
+      return (
+        <button
+          key={row.id ?? "all"}
+          type="button"
+          aria-current={current ? "true" : undefined}
+          onClick={() => {
+            setGoal(row.id)
+            if (closeOnPick) setSheetOpen(false)
+            scrollTop()
+          }}
+          className={cn(
+            "flex cursor-pointer flex-col gap-1 rounded-[8px] px-2.5 py-2 text-left transition-colors duration-150 motion-reduce:transition-none",
+            current ? "bg-(--accent-soft)" : "hover:bg-default/60",
+          )}
+        >
+          <span className="flex w-full items-center gap-2">
+            <GoalIcon row={row} />
+            <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug">
+              {row.name}
+            </span>
+            <span className="text-[12px] text-muted tabular">
+              {formatNumber(row.done)} / {formatNumber(row.total)}
+            </span>
+          </span>
+          <Bar value={row.total > 0 ? row.done / row.total : 0} className="h-[3px]" />
+        </button>
+      )
+    })
+
   // A fixed width: sized by its rows, it changed width as the filters left some out.
   return (
-    <aside
-      aria-label={t.goals}
-      className="glass flex w-[280px] flex-none flex-col gap-0.5 rounded-[14px] border border-border bg-surface p-2 min-[1060px]:max-h-full min-[1060px]:overflow-y-auto"
-    >
-      {rows.map(row => {
-        const current = row.id === goal
-        return (
+    <>
+      <div className="w-full min-[1060px]:hidden">
+        {selectedRow && (
           <button
-            key={row.id ?? "all"}
             type="button"
-            aria-current={current ? "true" : undefined}
-            onClick={() => {
-              setGoal(row.id)
-              scrollTop()
-            }}
-            className={cn(
-              "flex cursor-pointer flex-col gap-1 rounded-[8px] px-2.5 py-2 text-left transition-colors duration-150 motion-reduce:transition-none",
-              current ? "bg-(--accent-soft)" : "hover:bg-default/60",
-            )}
+            aria-expanded={sheetOpen}
+            onClick={() => setSheetOpen(true)}
+            className="glass flex w-full cursor-pointer flex-col gap-1.5 rounded-[12px] border border-border bg-surface px-3 py-2.5 text-left"
           >
-            <span className="flex w-full items-center gap-2">
-              {row.icon ? (
-                <GameIcon icon={row.icon} label={row.name} className="size-7 text-[11px]" glyph />
-              ) : (
-                <span
-                  aria-hidden
-                  className="flex size-7 flex-none items-center justify-center text-(--accent-text)"
-                >
-                  <Trophy size={16} />
-                </span>
-              )}
-              <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug">
-                {row.name}
+            <span className="flex w-full items-center gap-2.5">
+              <GoalIcon row={selectedRow} />
+              <span className="min-w-0 flex-1 truncate font-medium text-[14px]">
+                {selectedRow.name}
               </span>
-              <span className="text-[12px] text-muted tabular">
-                {formatNumber(row.done)} / {formatNumber(row.total)}
+              <span className="shrink-0 text-[12px] text-muted tabular">
+                {formatNumber(selectedRow.done)} / {formatNumber(selectedRow.total)}
               </span>
+              <ChevronDown aria-hidden className="size-4 flex-none text-muted" />
             </span>
-            <Bar value={row.total > 0 ? row.done / row.total : 0} className="h-[3px]" />
+            <Bar
+              value={selectedRow.total > 0 ? selectedRow.done / selectedRow.total : 0}
+              className="h-[3px]"
+            />
           </button>
-        )
-      })}
-    </aside>
+        )}
+      </div>
+      {sheetOpen && (
+        <div className="fixed inset-0 z-50 flex flex-col justify-end min-[1060px]:hidden">
+          <button
+            type="button"
+            aria-label={text.cloudSync.close}
+            onClick={() => setSheetOpen(false)}
+            className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.goals}
+            className="glass relative flex max-h-[80vh] w-full flex-col gap-2 rounded-t-[20px] border-border border-t bg-(--overlay-glass,var(--overlay)) px-3 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-(--pop-shadow)"
+          >
+            <div className="flex items-center justify-between gap-2 px-1.5">
+              <span className="font-semibold text-[15px]">{t.goals}</span>
+              <button
+                type="button"
+                aria-label={text.cloudSync.close}
+                onClick={() => setSheetOpen(false)}
+                className="flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-default/60 hover:text-foreground"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-0.5 overflow-y-auto">{renderRows(true)}</div>
+          </div>
+        </div>
+      )}
+      <aside
+        aria-label={t.goals}
+        className="glass hidden w-[280px] flex-none flex-col gap-0.5 rounded-[14px] border border-border bg-surface p-2 min-[1060px]:flex min-[1060px]:max-h-full min-[1060px]:overflow-y-auto"
+      >
+        {renderRows(false)}
+      </aside>
+    </>
   )
 }

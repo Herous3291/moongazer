@@ -22,7 +22,7 @@ export function RegionGrid({ account }: { account: Account }) {
       </CardHeader>
       {/* Full rows only: one row from the window width where every tile fits, else rows of half. */}
       {tiles.length > 0 ? (
-        <div className="grid grid-cols-4 gap-2.5 min-[1382px]:grid-cols-8">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 min-[1382px]:grid-cols-8">
           {tiles.map(tile => (
             <div
               key={tile.id}
@@ -30,8 +30,8 @@ export function RegionGrid({ account }: { account: Account }) {
               className="glass-inset flex flex-col gap-1 rounded-[12px] bg-surface-secondary px-3 py-2.5"
             >
               <div className="flex items-baseline justify-between gap-1.5">
-                <span className="whitespace-nowrap font-semibold text-[13px]">{tile.name}</span>
-                <span className="tabular font-semibold text-base">
+                <span className="min-w-0 truncate font-semibold text-[13px]">{tile.name}</span>
+                <span className="tabular shrink-0 font-semibold text-[14px] sm:text-base">
                   {formatExploration(tile.fraction)}
                 </span>
               </div>
