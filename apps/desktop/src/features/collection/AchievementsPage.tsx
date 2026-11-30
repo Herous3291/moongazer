@@ -250,9 +250,7 @@ function Goals({ view, goal, hits }: GoalsProps) {
         >
           <span className="flex w-full items-center gap-2">
             <GoalIcon row={row} />
-            <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug">
-              {row.name}
-            </span>
+            <span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug">{row.name}</span>
             <span className="text-[12px] text-muted tabular">
               {formatNumber(row.done)} / {formatNumber(row.total)}
             </span>
