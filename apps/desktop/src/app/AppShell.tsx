@@ -86,7 +86,9 @@ function pageIndex(page: PageKey) {
 export function AppShell({ pages }: Props) {
   const page = usePage()
   const index = pageIndex(page)
-  const isMobile = useUpdateStore(s => s.info?.mobile ?? false)
+  const appInfo = useUpdateStore(s => s.info)
+  const isDesktop = appInfo !== null && !appInfo.mobile
+  const isMobile = appInfo?.mobile ?? false
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [deleting, setDeleting] = useState<AccountGroup | null>(null)
   // Mounted during render, not in an effect, so a first visit shows in the
@@ -115,7 +117,7 @@ export function AppShell({ pages }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {!isMobile && <TitleBar />}
+      {isDesktop && <TitleBar />}
       <MobileHeader isMobile={isMobile} onOpenDrawer={() => setDrawerOpen(true)} />
       <div className="flex min-h-0 flex-1">
         {/* Scrolls in a window too short for it, rather than squeezing the panel at the bottom. */}
@@ -475,7 +477,7 @@ function TitleBar() {
   return (
     <header
       data-tauri-decorum-tb=""
-      className="glass relative z-[101] box-content flex h-8 flex-none items-stretch border-border border-b bg-surface [--glass-shadow:none]"
+      className="glass relative z-[101] box-content hidden h-8 flex-none items-stretch border-border border-b bg-surface [--glass-shadow:none] md:flex"
     >
       <div data-tauri-drag-region="" className="flex flex-1 items-center gap-2 px-3">
         <img

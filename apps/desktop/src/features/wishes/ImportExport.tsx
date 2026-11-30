@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/cn"
 import { formatDate, maskUid } from "@/lib/format"
 import { useAccountStore } from "@/stores/accountStore"
+import { useUpdateStore } from "@/stores/updateStore"
 import { useWishStore } from "@/stores/wishStore"
 import { itemView } from "./items"
 
@@ -172,8 +173,10 @@ type ExportProps = { uid: number; name: string; records: readonly WishRecord[] }
 
 /** Exports the account's every record as a UIGF v4 file, its items named in the UI's language. */
 export function ExportMenu({ uid, name, records }: ExportProps) {
+  const isMobile = useUpdateStore(s => s.info?.mobile ?? false)
   const [open, setOpen] = useState(false)
   const store = useWishStore.getState
+  if (isMobile) return null
   const run = async () => {
     setOpen(false)
     // Every known item, not only those of the records shown: a read under way

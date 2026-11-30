@@ -34,7 +34,8 @@ import { RestartDialog } from "./RestartDialog"
 export function App() {
   // Pages stay mounted once visited, so they start over when how numbers are written changes.
   const numbers = useAppearanceStore(s => s.numbers)
-  const isMobile = useUpdateStore(s => s.info?.mobile ?? false)
+  const appInfo = useUpdateStore(s => s.info)
+  const isDesktop = appInfo !== null && !appInfo.mobile
 
   useEffect(() => {
     void useCloudSyncStore.getState().load()
@@ -59,19 +60,19 @@ export function App() {
       />
       <ToastProvider placement="bottom end" width={360} />
       <CloudSyncConfigDialog />
-      {!isMobile && (
+      {isDesktop && (
         <>
           <UpdateToasts />
           <RestartDialog />
           <AutoStartDialog />
           <SyncEvents />
+          <WelcomeGuide />
+          <ReminderTimer />
+          <BackgroundEvents />
+          <WishEvents />
+          <WhatsNewDialog />
         </>
       )}
-      <WhatsNewDialog />
-      <WelcomeGuide />
-      <ReminderTimer />
-      <BackgroundEvents />
-      <WishEvents />
       <IconPrefetch />
       <LogoWarmUp />
     </>

@@ -8,6 +8,7 @@ import { AnimatedLogo } from "@/components/brand/AnimatedLogo"
 import { Panel } from "@/components/Panel"
 import { text } from "@/i18n"
 import { openGroupChat, openHomepage, openLogDir, toBackendError } from "@/lib/backend"
+import { cn } from "@/lib/cn"
 import { useRoute } from "@/lib/route"
 import { useUpdateStore } from "@/stores/updateStore"
 import { useWelcomeStore } from "@/stores/welcomeStore"
@@ -87,46 +88,48 @@ function About() {
         </div>
       </Panel>
       {!isMobile && <UpdateCard />}
-      <Panel aria-label={text.about.help} className="gap-0 pt-4 pb-1.5">
-        <div className="mb-1.5 flex items-center justify-between gap-2">
+      <Panel aria-label={text.about.help} className={isMobile ? "gap-0 py-4" : "gap-0 pt-4 pb-1.5"}>
+        <div className={cn("flex items-center justify-between gap-2", !isMobile && "mb-1.5")}>
           <h2 className="font-semibold text-[15px]">{text.about.help}</h2>
           <SubpageLink to={SUBPAGES.faq} label={text.faq.title} />
         </div>
         {!isMobile && (
-          <ActionRow
-            title={text.about.log}
-            hint={text.about.logHint}
-            icon={FolderOpen}
-            label={text.about.openLog}
-            failed={text.about.openLogFailed}
-            run={openLogDir}
-          />
+          <>
+            <ActionRow
+              title={text.about.log}
+              hint={text.about.logHint}
+              icon={FolderOpen}
+              label={text.about.openLog}
+              failed={text.about.openLogFailed}
+              run={openLogDir}
+            />
+            <ActionRow
+              title={text.about.homepage}
+              hint={text.about.homepageHint}
+              icon={ExternalLink}
+              label={text.about.openHomepage}
+              failed={text.about.openHomepageFailed}
+              run={openHomepage}
+            />
+            <ActionRow
+              title={text.about.groupChat}
+              hint={<GroupChatHint />}
+              icon={Users}
+              label={text.about.joinGroupChat}
+              failed={text.about.openHomepageFailed}
+              run={openGroupChat}
+              beside={<GroupQrButton />}
+            />
+            <ActionRow
+              title={text.welcome.label}
+              hint={text.welcome.reopenHint}
+              icon={Compass}
+              label={text.welcome.reopen}
+              failed={text.welcome.label}
+              run={async () => useWelcomeStore.getState().show()}
+            />
+          </>
         )}
-        <ActionRow
-          title={text.about.homepage}
-          hint={text.about.homepageHint}
-          icon={ExternalLink}
-          label={text.about.openHomepage}
-          failed={text.about.openHomepageFailed}
-          run={openHomepage}
-        />
-        <ActionRow
-          title={text.about.groupChat}
-          hint={<GroupChatHint />}
-          icon={Users}
-          label={text.about.joinGroupChat}
-          failed={text.about.openHomepageFailed}
-          run={openGroupChat}
-          beside={<GroupQrButton />}
-        />
-        <ActionRow
-          title={text.welcome.label}
-          hint={text.welcome.reopenHint}
-          icon={Compass}
-          label={text.welcome.reopen}
-          failed={text.welcome.label}
-          run={async () => useWelcomeStore.getState().show()}
-        />
       </Panel>
       <Credits />
       <p className="pt-2 pb-1 text-center text-[12px] text-muted leading-[2] tracking-[0.12em]">

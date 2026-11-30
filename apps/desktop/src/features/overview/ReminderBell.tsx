@@ -22,6 +22,7 @@ import {
 } from "@/domain/reminderSettings"
 import { text } from "@/i18n"
 import { useRemindersStore } from "@/stores/remindersStore"
+import { useUpdateStore } from "@/stores/updateStore"
 
 const t = text.reminders
 
@@ -65,12 +66,13 @@ function save(draft: Draft | null) {
  * be switched. Without a UID nothing can be kept, so it is off.
  */
 export function ReminderBell({ card, uid }: { card: ReminderCard; uid: number | null }) {
+  const isMobile = useUpdateStore(s => s.info?.mobile ?? false)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(null)
   const entry = useRemindersStore(s => (uid === null ? undefined : s.byUid[uid]))
   useEffect(() => {
-    if (uid !== null) void useRemindersStore.getState().load(uid)
-  }, [uid])
+    if (!isMobile && uid !== null) void useRemindersStore.getState().load(uid)
+  }, [isMobile, uid])
   // Another account shown while open, or the card going away: keep what was changed.
   useEffect(() => {
     if (draft && draft.uid !== uid) {
@@ -115,6 +117,7 @@ export function ReminderBell({ card, uid }: { card: ReminderCard; uid: number | 
         : entry?.saveError
           ? t.saveFailed(entry.saveError)
           : undefined
+  if (isMobile) return null
   return (
     <Popover
       isOpen={open}
