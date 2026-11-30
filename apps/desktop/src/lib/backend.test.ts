@@ -44,8 +44,10 @@ describe("backend responses", () => {
       updatesEnabled: false,
       updatesInPlace: true,
       testBuild: false,
+      mobile: false,
     }
     expect(parseAppInfo(info)).toEqual(info)
+    expect(parseAppInfo({ ...info, mobile: true }).mobile).toBe(true)
     expect(() => parseAppInfo({ ...info, testBuild: undefined })).toThrow(BackendError)
     expect(() => parseAppInfo({ version: "0.1.0" })).toThrow(BackendError)
     expect(() => parseAppInfo(null)).toThrow(BackendError)
