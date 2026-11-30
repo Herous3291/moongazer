@@ -50,6 +50,7 @@ pub struct AppInfo {
     /// Whether this is a test build: one made with its own identifier, so
     /// its data stays apart from the release's.
     test_build: bool,
+    mobile: bool,
 }
 
 /// The release's identifier, as in tauri.conf.json.
@@ -92,6 +93,7 @@ pub fn app_info(app: AppHandle, mode: State<'_, portable::Mode>) -> AppInfo {
         updates_enabled: updates_enabled(&app),
         updates_in_place: !mode.portable || mode.replaceable,
         test_build: is_test_build(&app.config().identifier),
+        mobile: cfg!(mobile),
     }
 }
 

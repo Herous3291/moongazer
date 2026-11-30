@@ -37,9 +37,18 @@ export function AboutPage() {
 function About() {
   const info = useUpdateStore(s => s.info)
   const loadError = useUpdateStore(s => s.loadError)
+  const isMobile = info?.mobile ?? false
+
+  const modeLabel = info
+    ? info.mobile
+      ? text.about.mobile
+      : info.portable
+        ? text.about.portable
+        : text.about.installed
+    : "-"
 
   return (
-    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 p-6">
+    <div className="mx-auto flex max-w-[1240px] flex-col gap-4 p-3.5 md:p-6">
       {loadError && (
         <Alert status="danger">
           <Alert.Indicator />
@@ -51,9 +60,9 @@ function About() {
       )}
       <Panel
         aria-label={text.appName}
-        className="flex-row flex-wrap items-center gap-6 rounded-[18px] px-6 py-5.5"
+        className="flex-row flex-wrap items-center gap-5 rounded-[18px] px-4 py-4 md:gap-6 md:px-6 md:py-5.5"
       >
-        <AnimatedLogo className="size-32 flex-none" />
+        <AnimatedLogo className="size-24 flex-none md:size-32" />
         <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
           <div className="flex flex-col gap-0.5">
             <h1 className="font-semibold text-2xl leading-[1.3] tracking-[0.04em]">
@@ -68,7 +77,7 @@ function About() {
             <dt className="text-muted">{text.about.version}</dt>
             <dd className="tabular">{info?.version ?? "-"}</dd>
             <dt className="text-muted">{text.about.mode}</dt>
-            <dd>{info ? (info.portable ? text.about.portable : text.about.installed) : "-"}</dd>
+            <dd>{modeLabel}</dd>
             <dt className="text-muted">{text.about.license}</dt>
             <dd>{text.about.licenseValue}</dd>
           </dl>
@@ -77,20 +86,22 @@ function About() {
           </p>
         </div>
       </Panel>
-      <UpdateCard />
+      {!isMobile && <UpdateCard />}
       <Panel aria-label={text.about.help} className="gap-0 pt-4 pb-1.5">
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <h2 className="font-semibold text-[15px]">{text.about.help}</h2>
           <SubpageLink to={SUBPAGES.faq} label={text.faq.title} />
         </div>
-        <ActionRow
-          title={text.about.log}
-          hint={text.about.logHint}
-          icon={FolderOpen}
-          label={text.about.openLog}
-          failed={text.about.openLogFailed}
-          run={openLogDir}
-        />
+        {!isMobile && (
+          <ActionRow
+            title={text.about.log}
+            hint={text.about.logHint}
+            icon={FolderOpen}
+            label={text.about.openLog}
+            failed={text.about.openLogFailed}
+            run={openLogDir}
+          />
+        )}
         <ActionRow
           title={text.about.homepage}
           hint={text.about.homepageHint}

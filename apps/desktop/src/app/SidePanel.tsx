@@ -11,6 +11,7 @@ import {
   DeleteAccountDialog,
   useShownAccount,
 } from "@/features/accounts/AccountSwitcher"
+import { CloudSyncSideButton } from "@/features/sync/CloudSyncControl"
 import { SyncLoadFailed, SyncSummary, useSyncSide } from "@/features/sync/SyncCard"
 import { SyncPanel } from "@/features/sync/SyncPanel"
 import { text } from "@/i18n"
@@ -67,14 +68,16 @@ export function SidePanel() {
   )
   if (!opens) {
     return (
-      <>
+      <div className="flex flex-col gap-2">
+        <CloudSyncSideButton />
         <div className={cn(BLOCK, CLOSED)}>{body}</div>
         {dialog}
-      </>
+      </div>
     )
   }
   return (
-    <>
+    <div className="flex flex-col gap-2">
+      <CloudSyncSideButton />
       <Popover isOpen={open} onOpenChange={next => useCaptureStore.getState().setPanelOpen(next)}>
         <Button
           variant="ghost"
@@ -109,6 +112,6 @@ export function SidePanel() {
         </Popover.Content>
       </Popover>
       {dialog}
-    </>
+    </div>
   )
 }

@@ -4,6 +4,7 @@
 import { toast } from "@heroui/react"
 import { useEffect } from "react"
 import { text } from "@/i18n"
+import { getAppInfo } from "@/lib/backend"
 import { onWishProgress, onWishRead } from "@/lib/backend/wishes"
 import { useWishStore } from "@/stores/wishStore"
 import { readLines } from "./readNotice"
@@ -15,7 +16,11 @@ import { readLines } from "./readNotice"
  */
 export function WishEvents() {
   useEffect(() => {
-    void useWishStore.getState().loadAutoRead()
+    void getAppInfo()
+      .then(info => {
+        if (!info.mobile) void useWishStore.getState().loadAutoRead()
+      })
+      .catch(() => {})
     let reading: string | null = null
     // A failure's toast stays until closed; the next read turns it into its own.
     let failure: string | null = null

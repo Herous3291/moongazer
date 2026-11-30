@@ -10,9 +10,13 @@ use std::collections::HashMap;
 use serde::Serialize;
 use serde_json::{Value, json};
 use storage::Wish;
-use tauri::{AppHandle, Manager, State};
+#[cfg(desktop)]
+use tauri::{AppHandle, Manager};
+use tauri::State;
+#[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
 
+#[cfg(desktop)]
 use crate::capture::ItemIds;
 use crate::snapshots::{SnapshotError, Storage};
 
@@ -66,6 +70,7 @@ pub struct Imported {
 }
 
 /// UIGF's page, fixed here like the homepage.
+#[cfg(desktop)]
 const UIGF_PAGE: &str = "https://uigf.org";
 
 /// When the wish history was last read from the game, by UID.
@@ -78,6 +83,7 @@ pub fn read_at_key(uid: u64) -> String {
 /// reader filled them in, or from a file without them.
 fn stored_wishes(storage: &Storage, uid: u64) -> Result<Vec<Wish>, SnapshotError> {
     storage.with_db(|db| {
+        #[cfg(desktop)]
         if let Some(ids) = ItemIds::built_in() {
             let filled = db.fill_item_ids(uid, |item_type, name| ids.id(item_type, name))?;
             if filled > 0 {
@@ -132,8 +138,17 @@ pub async fn refile_wishes(
 
 #[tauri::command]
 pub fn open_uigf() -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_url(UIGF_PAGE, None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    #[cfg(desktop)]
+    {
+        tauri_plugin_opener::open_url(UIGF_PAGE, None::<&str>)
+            .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        Err(SnapshotError::OpenLink(
+            "not supported on mobile".to_owned(),
+        ))
+    }
 }
 
 /// The accounts a UIGF file has, to ask which to import.
@@ -160,6 +175,7 @@ pub async fn import_wish_file(
         if !uids.contains(&account.uid) {
             continue;
         }
+        #[cfg(desktop)]
         if let Some(ids) = ItemIds::built_in() {
             ids.fill(&mut account.wishes);
         }
@@ -194,6 +210,7 @@ pub struct Exported {
 /// `None` when they cancel. `items` are the items' name and item type in
 /// `lang` by item id, which the file is written in; an item without one
 /// keeps what it came with.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn export_wish_file(
     app: AppHandle,
@@ -228,11 +245,32 @@ pub async fn export_wish_file(
     }))
 }
 
+#[cfg(mobile)]
+#[tauri::command]
+pub async fn export_wish_file(
+    _uid: u64,
+    _items: HashMap<u32, (String, String)>,
+    _lang: String,
+    _file_name: String,
+) -> Result<Option<Exported>, WishFileError> {
+    Err(WishFileError::Save("not supported on mobile".to_owned()))
+}
+
 /// Shows a file in its folder.
 #[tauri::command]
 pub fn reveal_file(path: String) -> Result<(), SnapshotError> {
-    tauri_plugin_opener::reveal_item_in_dir(path)
-        .map_err(|err| SnapshotError::OpenFolder(err.to_string()))
+    #[cfg(desktop)]
+    {
+        tauri_plugin_opener::reveal_item_in_dir(path)
+            .map_err(|err| SnapshotError::OpenFolder(err.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = path;
+        Err(SnapshotError::OpenFolder(
+            "not supported on mobile".to_owned(),
+        ))
+    }
 }
 
 /// One account of a file, its wishes as stored.
@@ -348,6 +386,7 @@ pub fn parse_time(text: &str, timezone: i64) -> Option<i64> {
 }
 
 /// Unix milliseconds as `yyyy-MM-dd HH:mm:ss` at UTC+`timezone` hours.
+#[cfg(any(desktop, test))]
 pub fn format_time(ms: i64, timezone: i64) -> String {
     let seconds = ms.div_euclid(1000) + timezone * 3_600;
     let (days, of_day) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
@@ -370,6 +409,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
+#[cfg(any(desktop, test))]
 fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -394,6 +434,7 @@ pub fn timezone(uid: u64) -> i64 {
 }
 
 /// The account's wishes as UIGF v4.0 JSON, named as `items` has them, in `lang`.
+#[cfg(any(desktop, test))]
 fn to_uigf(
     uid: u64,
     wishes: &[Wish],
@@ -440,6 +481,7 @@ fn to_uigf(
     .to_string()
 }
 
+#[cfg(desktop)]
 pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

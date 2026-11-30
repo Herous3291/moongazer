@@ -104,7 +104,11 @@ pub fn is_english() -> bool {
 
 /// Chinese on a Chinese system, English on any other, as the page's default.
 pub fn init() {
-    ENGLISH.store(!crate::win::system_is_chinese(), Ordering::Relaxed);
+    #[cfg(windows)]
+    let chinese = crate::win::system_is_chinese();
+    #[cfg(not(windows))]
+    let chinese = false;
+    ENGLISH.store(!chinese, Ordering::Relaxed);
 }
 
 /// Sets the language the page uses; true when it changed.

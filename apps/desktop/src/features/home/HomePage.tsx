@@ -8,11 +8,13 @@ import { Notice } from "@/components/Notice"
 import { StatusDot } from "@/components/StatusDot"
 import { useTip } from "@/components/Tip"
 import { ImportButton } from "@/features/overview/ImportButton"
+import { CloudSyncMobileAction } from "@/features/sync/CloudSyncControl"
 import { useSyncSide } from "@/features/sync/SyncCard"
 import { text } from "@/i18n"
 import { useAccountStore } from "@/stores/accountStore"
 import { useCaptureStore } from "@/stores/captureStore"
 import { useSnapshotStore } from "@/stores/snapshotStore"
+import { useUpdateStore } from "@/stores/updateStore"
 import { HomeBoard } from "./HomeBoard"
 
 const t = text.home
@@ -37,7 +39,7 @@ function Welcome() {
   return (
     // Held near the top rather than centred, so the welcome stays put when
     // what is below it comes.
-    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-8 px-6 pt-[14vh] pb-6">
+    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-8 px-4 pt-[10vh] pb-6 md:px-6 md:pt-[14vh]">
       <div className="flex flex-col items-center gap-5">
         <AnimatedLogo className="size-32 flex-none" />
         <h1 className="font-semibold text-2xl leading-[1.3] tracking-[0.04em]">{t.title}</h1>
@@ -63,12 +65,24 @@ function Next() {
 }
 
 function FirstSteps() {
+  const isMobile = useUpdateStore(s => s.info?.mobile ?? false)
   const phase = useCaptureStore(s => s.status?.phase ?? null)
   // Auto sync comes first once its state is read, and stays first once it is
-  // on; importing a file is the way round.
-  const sync = phase !== null
+  // on; importing a file is the way round. On mobile, cloud sync takes its place.
+  const sync = !isMobile && phase !== null
+  const hasPrimary = isMobile || sync
   return (
     <div className="first-steps flex flex-col items-center gap-3">
+      {isMobile && (
+        <>
+          <CloudSyncMobileAction />
+          <div className="flex w-56 items-center gap-3 text-[12px] text-muted">
+            <span aria-hidden className="h-px flex-1 bg-(--separator)" />
+            {t.or}
+            <span aria-hidden className="h-px flex-1 bg-(--separator)" />
+          </div>
+        </>
+      )}
       {sync && (
         <>
           {phase === "off" ? (
@@ -94,7 +108,7 @@ function FirstSteps() {
           </div>
         </>
       )}
-      <ImportButton label={t.importFile} quiet={sync} />
+      <ImportButton label={t.importFile} quiet={hasPrimary} />
     </div>
   )
 }

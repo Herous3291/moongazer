@@ -30,6 +30,7 @@ export type AppInfo = {
   updatesInPlace: boolean
   /** A test build: made with its own identifier, so its data stays apart. */
   testBuild: boolean
+  mobile: boolean
 }
 export type UpdateInfo = { version: string; notes: string | null }
 /** Where updates come from: GitHub, or the CNB mirror for mainland China. */
@@ -119,6 +120,7 @@ export function parseAppInfo(value: unknown): AppInfo {
       updatesEnabled: value.updatesEnabled,
       updatesInPlace: value.updatesInPlace,
       testBuild: value.testBuild,
+      mobile: typeof value.mobile === "boolean" ? value.mobile : false,
     }
   }
   throw protocolError("app info")
@@ -465,6 +467,7 @@ export async function saveRemindersData(uid: number, data: unknown) {
  * `getCurrentWindow` throws synchronously, and the title is not worth a crash.
  */
 export async function setWindowTitle(title: string) {
+  if (typeof navigator !== "undefined" && /android|iphone|ipad/i.test(navigator.userAgent)) return
   try {
     await getCurrentWindow().setTitle(title)
   } catch {

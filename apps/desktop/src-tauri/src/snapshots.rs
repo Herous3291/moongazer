@@ -6,7 +6,10 @@
 //! in the app's local data directory, which the portable build keeps in
 //! `app-data`.
 
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -110,6 +113,7 @@ pub async fn import_snapshot(
 }
 
 /// The snapshot an auto sync export went to.
+#[cfg(desktop)]
 pub struct Captured {
     /// False when the same content was stored already.
     pub saved: bool,
@@ -119,6 +123,7 @@ pub struct Captured {
 
 /// Saves an export auto sync read (`text`, parsed as `export`), marked for
 /// review when it looks wrong next to its account's snapshot before it.
+#[cfg(desktop)]
 pub fn import_capture(
     storage: &Storage,
     export: &Export,
@@ -289,6 +294,7 @@ impl Storage {
 
     /// The kept exports of `uid`'s snapshots, newest first, each read when
     /// asked for, so a caller that stops early reads no more.
+    #[cfg(desktop)]
     pub fn kept_exports(&self, uid: u64) -> impl Iterator<Item = Vec<u8>> + '_ {
         let ids: Vec<i64> = {
             let guard = self.lock();
@@ -308,6 +314,7 @@ impl Storage {
     /// Stores a batch of `session`'s changes, which lead to `export`, read
     /// at `at`, with the messages that led to it (`causes`, their JSON). Its
     /// id; `None` when the session's login snapshot is gone.
+    #[cfg(desktop)]
     pub fn append_batch(
         &self,
         session: i64,
@@ -341,6 +348,7 @@ impl Storage {
 
     /// Makes `json`, the export batch `batch` led to, the live point. Its
     /// head row.
+    #[cfg(desktop)]
     pub fn set_live(&self, batch: i64, json: String) -> Option<Snapshot> {
         *self.live() = Some(Live { batch, json });
         let guard = self.lock();
@@ -359,6 +367,87 @@ impl Storage {
     /// Whether there was one.
     pub fn clear_live(&self) -> bool {
         self.live().take().is_some()
+    }
+
+    /// Writes a consistent, compacted backup of the database to `dest`.
+    pub fn backup_to(&self, dest: &Path) -> Result<(), SnapshotError> {
+        let guard = self.lock();
+        let db = guard
+            .as_ref()
+            .map_err(|err| SnapshotError::Storage(err.clone()))?;
+        db.backup_to(dest).map_err(storage_error)
+    }
+
+    /// Validates `incoming`, closes the current connection, swaps the database
+    /// file in place while preserving `cloud_sync:config`, and reopens it.
+    pub fn replace_db(&self, incoming: &Path) -> Result<(), SnapshotError> {
+        {
+            Db::open(incoming).map_err(storage_error)?;
+        }
+        remove_sqlite_sidecars(incoming);
+
+        let db_path = self.dir.join(DB_FILE);
+        {
+            let mut guard = self.lock();
+            let saved_sync_config = guard
+                .as_ref()
+                .ok()
+                .and_then(|db| db.setting(crate::cloud_sync::CONFIG_KEY).ok().flatten());
+
+            *guard = Err("replacing database".to_owned());
+
+            remove_sqlite_sidecars(&db_path);
+            if let Err(err) = replace_file(incoming, &db_path) {
+                if let Ok(reopened) = Db::open(&db_path) {
+                    *guard = Ok(reopened);
+                }
+                return Err(SnapshotError::Storage(format!(
+                    "replacing database file: {err}"
+                )));
+            }
+
+            let new_db = Db::open(&db_path).map_err(|err| {
+                let message = format!("{err:#}");
+                *guard = Err(message.clone());
+                SnapshotError::Storage(message)
+            })?;
+            let set_result = match saved_sync_config {
+                Some(config) => new_db.set_setting(crate::cloud_sync::CONFIG_KEY, &config),
+                None => Ok(()),
+            };
+            *guard = Ok(new_db);
+            set_result.map_err(storage_error)?;
+        }
+
+        self.clear_live();
+        self.forget_old_causes();
+        Ok(())
+    }
+}
+
+fn sqlite_sidecar_path(db_path: &Path, suffix: &str) -> PathBuf {
+    let mut os = OsString::from(db_path.as_os_str());
+    os.push(suffix);
+    PathBuf::from(os)
+}
+
+fn remove_sqlite_sidecars(db_path: &Path) {
+    for suffix in ["-wal", "-shm"] {
+        let _ = fs::remove_file(sqlite_sidecar_path(db_path, suffix));
+    }
+}
+
+fn replace_file(from: &Path, to: &Path) -> io::Result<()> {
+    if let Some(parent) = to.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    match fs::rename(from, to) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            fs::copy(from, to)?;
+            let _ = fs::remove_file(from);
+            Ok(())
+        }
     }
 }
 
@@ -474,59 +563,121 @@ pub async fn session_timeline(
 /// `app-data`).
 #[tauri::command]
 pub fn open_log_dir(app: tauri::AppHandle) -> Result<(), SnapshotError> {
-    let dir = tauri::Manager::path(&app)
-        .app_log_dir()
-        .map_err(|err| SnapshotError::OpenFolder(err.to_string()))?;
-    tauri_plugin_opener::open_path(&dir, None::<&str>)
-        .map_err(|err| SnapshotError::OpenFolder(err.to_string()))
+    #[cfg(desktop)]
+    {
+        let dir = tauri::Manager::path(&app)
+            .app_log_dir()
+            .map_err(|err| SnapshotError::OpenFolder(err.to_string()))?;
+        tauri_plugin_opener::open_path(&dir, None::<&str>)
+            .map_err(|err| SnapshotError::OpenFolder(err.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Err(SnapshotError::OpenFolder(
+            "not supported on mobile".to_owned(),
+        ))
+    }
 }
 
 #[tauri::command]
 pub fn open_data_dir(storage: State<'_, Storage>) -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_path(&storage.dir, None::<&str>)
-        .map_err(|err| SnapshotError::OpenFolder(err.to_string()))
+    #[cfg(desktop)]
+    {
+        tauri_plugin_opener::open_path(&storage.dir, None::<&str>)
+            .map_err(|err| SnapshotError::OpenFolder(err.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = storage;
+        Err(SnapshotError::OpenFolder(
+            "not supported on mobile".to_owned(),
+        ))
+    }
 }
 
 /// The project's page (`repository` in the root Cargo.toml). The web page
 /// passes no address, so this opens nothing else.
 #[tauri::command]
 pub fn open_homepage() -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_url(env!("CARGO_PKG_REPOSITORY"), None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    #[cfg(desktop)]
+    {
+        tauri_plugin_opener::open_url(env!("CARGO_PKG_REPOSITORY"), None::<&str>)
+            .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        Err(SnapshotError::OpenLink(
+            "not supported on mobile".to_owned(),
+        ))
+    }
 }
 
 /// The QQ group's invite link; fixed here like the homepage.
+#[cfg(desktop)]
 const GROUP_CHAT: &str = "https://qm.qq.com/q/knbjLmXja0";
 
 #[tauri::command]
 pub fn open_group_chat() -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_url(GROUP_CHAT, None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    #[cfg(desktop)]
+    {
+        tauri_plugin_opener::open_url(GROUP_CHAT, None::<&str>)
+            .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        Err(SnapshotError::OpenLink(
+            "not supported on mobile".to_owned(),
+        ))
+    }
 }
 
 /// The Bilibili page the anecdotes guide is drawn from, credited on the
 /// anecdotes page; fixed here like the homepage.
+#[cfg(desktop)]
 const TRAVELERS_TALES: &str = "https://www.bilibili.com/toy/genshin-travelers-tales";
 
 #[tauri::command]
 pub fn open_travelers_tales() -> Result<(), SnapshotError> {
-    tauri_plugin_opener::open_url(TRAVELERS_TALES, None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    #[cfg(desktop)]
+    {
+        tauri_plugin_opener::open_url(TRAVELERS_TALES, None::<&str>)
+            .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        Err(SnapshotError::OpenLink(
+            "not supported on mobile".to_owned(),
+        ))
+    }
 }
 
 /// Video search, with its query parameter: Bilibili's for the Chinese UI,
 /// YouTube's for the English one. The page passes only what to look for, such
 /// as an achievement's name, so the addresses stay fixed here.
+#[cfg(any(desktop, test))]
 const BILIBILI_SEARCH: (&str, &str) = ("https://search.bilibili.com/all", "keyword");
+#[cfg(any(desktop, test))]
 const YOUTUBE_SEARCH: (&str, &str) = ("https://www.youtube.com/results", "search_query");
 
 #[tauri::command]
 pub fn open_video_search(keyword: String) -> Result<(), SnapshotError> {
-    let url = video_search_url(&keyword, crate::text::is_english())?;
-    tauri_plugin_opener::open_url(url.as_str(), None::<&str>)
-        .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    #[cfg(desktop)]
+    {
+        let url = video_search_url(&keyword, crate::text::is_english())?;
+        tauri_plugin_opener::open_url(url.as_str(), None::<&str>)
+            .map_err(|err| SnapshotError::OpenLink(err.to_string()))
+    }
+    #[cfg(mobile)]
+    {
+        let _ = keyword;
+        Err(SnapshotError::OpenLink(
+            "not supported on mobile".to_owned(),
+        ))
+    }
 }
 
+#[cfg(any(desktop, test))]
 fn video_search_url(keyword: &str, english: bool) -> Result<reqwest::Url, SnapshotError> {
     let (address, query) = if english {
         YOUTUBE_SEARCH

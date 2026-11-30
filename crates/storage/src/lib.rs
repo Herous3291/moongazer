@@ -693,6 +693,21 @@ impl Db {
         Ok(())
     }
 
+    /// Writes a consistent, compacted copy of the database to `dest`.
+    pub fn backup_to(&self, dest: &Path) -> Result<()> {
+        if dest.exists() {
+            fs::remove_file(dest).with_context(|| format!("removing {}", dest.display()))?;
+        }
+        if let Some(dir) = dest.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+        }
+        let path = dest.to_str().context("non-utf8 backup path")?;
+        self.conn
+            .execute("VACUUM INTO ?1", [path])
+            .with_context(|| format!("backing up database to {}", dest.display()))?;
+        Ok(())
+    }
+
     /// The newest snapshot at or before `taken_at` of the account `uid`; for
     /// an export without one, of any account.
     fn latest_before(&self, taken_at: i64, uid: Option<u64>) -> Result<Option<Snapshot>> {

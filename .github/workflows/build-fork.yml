@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Capybara_sea
+
+# Fork build workflow: builds unsigned Windows installer + portable zip and a
+# signed Android APK on pushes to main or manual dispatch.
+
+name: Build Fork
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTUP_TOOLCHAIN: "1.100.0"
+  RUSTUP_AUTO_INSTALL: "0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build Windows installer and portable zip
+        run: cargo xtask dist --no-sign
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moongazer-windows
+          path: |
+            target/dist/v*/Moongazer_*_x64-setup.exe
+            target/dist/v*/Moongazer_*_x64-portable.zip
+          if-no-files-found: error
+
+  build-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust and Android target
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustup target add aarch64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - name: Generate frontend data
+        run: cargo xtask gen-data
+      - name: Merge Android Tauri config
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const basePath = "apps/desktop/src-tauri/tauri.conf.json";
+          const overPath = "apps/desktop/src-tauri/tauri.android.conf.json";
+          const merge = (target, patch) => {
+            if (patch === null || typeof patch !== "object" || Array.isArray(patch)) return patch;
+            const out = { ...(target && typeof target === "object" && !Array.isArray(target) ? target : {}) };
+            for (const [k, v] of Object.entries(patch)) {
+              if (v === null) {
+                delete out[k];
+              } else {
+                out[k] = merge(out[k], v);
+              }
+            }
+            return out;
+          };
+          const merged = merge(
+            JSON.parse(fs.readFileSync(basePath, "utf8")),
+            JSON.parse(fs.readFileSync(overPath, "utf8")),
+          );
+          fs.writeFileSync(basePath, JSON.stringify(merged, null, 2) + "\n");
+          '
+      - name: Initialize Android project
+        run: pnpm --filter @moongazer/desktop tauri android init --ci
+      - name: Configure AndroidManifest permissions
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const manifestPath = "apps/desktop/src-tauri/gen/android/app/src/main/AndroidManifest.xml";
+          let xml = fs.readFileSync(manifestPath, "utf8");
+          if (!xml.includes("android.permission.INTERNET")) {
+            if (!/<application\b/.test(xml)) {
+              throw new Error("Missing <application element in AndroidManifest.xml");
+            }
+            xml = xml.replace(
+              /<application\b/,
+              "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <application",
+            );
+          }
+          if (!xml.includes("android:usesCleartextTraffic")) {
+            if (!/<application\b/.test(xml)) {
+              throw new Error("Missing <application element in AndroidManifest.xml");
+            }
+            xml = xml.replace(
+              /<application\b/,
+              "<application android:usesCleartextTraffic=\"true\"",
+            );
+          }
+          fs.writeFileSync(manifestPath, xml);
+          '
+      - name: Build Android APK
+        run: pnpm --filter @moongazer/desktop tauri android build --apk --target aarch64
+      - name: Sign Android APK
+        run: |
+          APK=$(find apps/desktop/src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' ! -name '*androidTest*' | sort | head -n 1)
+          test -n "$APK"
+          KEYSTORE="$RUNNER_TEMP/release.keystore"
+          rm -f "$KEYSTORE"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -alias moongazer \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass android \
+            -keypass android \
+            -dname "CN=Moongazer,O=Moongazer,C=US"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          ALIGNED="$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" "$ALIGNED"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias moongazer \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out Moongazer-android.apk \
+            "$ALIGNED"
+          "$BUILD_TOOLS/apksigner" verify Moongazer-android.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moongazer-android-apk
+          path: Moongazer-android.apk
+          if-no-files-found: error

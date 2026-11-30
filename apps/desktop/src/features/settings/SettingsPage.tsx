@@ -5,6 +5,7 @@ import { Button } from "@heroui/react"
 import { FolderInput, FolderOpen, RotateCcw } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Switch } from "@/components/Switch"
+import { CloudSyncSettingsSection } from "@/features/sync/CloudSyncControl"
 import { lang, text } from "@/i18n"
 import {
   type DataDir,
@@ -18,6 +19,7 @@ import type { NumberStyle } from "@/lib/format"
 import { type ThemeMode, useAppearanceStore } from "@/stores/appearanceStore"
 import { useCaptureStore } from "@/stores/captureStore"
 import { useRestartStore } from "@/stores/restartStore"
+import { useUpdateStore } from "@/stores/updateStore"
 import { useWishStore } from "@/stores/wishStore"
 import { ROW_BUTTON, Row, Section, Segments } from "./parts"
 import {
@@ -42,27 +44,29 @@ const NUMBER_STYLES: { value: NumberStyle; label: string }[] = [
 ]
 
 export function SettingsPage() {
+  const isMobile = useUpdateStore(s => s.info?.mobile ?? false)
   return (
-    <div className="mx-auto flex max-w-[1240px] flex-col gap-4.5 p-6">
+    <div className="mx-auto flex max-w-[1240px] flex-col gap-4.5 p-3.5 md:p-6">
       <h1 className="font-semibold text-[20px] leading-[1.3]">{text.settings.title}</h1>
-      <SyncSection />
-      <WishSection />
-      <NotificationsPanel />
-      <DataPanel />
-      <AppearancePanel />
+      <CloudSyncSettingsSection />
+      {!isMobile && <SyncSection />}
+      <WishSection isMobile={isMobile} />
+      {!isMobile && <NotificationsPanel />}
+      <DataPanel isMobile={isMobile} />
+      <AppearancePanel isMobile={isMobile} />
     </div>
   )
 }
 
 /** The wishes page's settings. */
-function WishSection() {
+function WishSection({ isMobile }: { isMobile: boolean }) {
   const hideEmpty = useWishStore(s => s.hideEmpty)
   const hideNovice = useWishStore(s => s.hideNovice)
   const store = useWishStore.getState
   const t = text.wishes
   return (
     <Section title={t.settings.title}>
-      <WishAutoReadRow />
+      {!isMobile && <WishAutoReadRow />}
       <Row title={t.display.hideEmpty} hint={t.settings.hideEmptyHint}>
         <Switch checked={hideEmpty} label={t.display.hideEmpty} onChange={store().setHideEmpty} />
       </Row>
@@ -121,12 +125,13 @@ function moveFailed(e: unknown) {
   return `${text.settings.moveFailed}: ${text.settings.locationErrors.get(error.kind) ?? error.message}`
 }
 
-function DataPanel() {
+function DataPanel({ isMobile }: { isMobile: boolean }) {
   const [data, setData] = useState<DataDir | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
+    if (isMobile) return
     getDataDir().then(setData, (e: unknown) => setError(toBackendError(e).message))
-  }, [])
+  }, [isMobile])
   // The default folder, or one picked in a dialog; then a restart moves the data there.
   const change = async (useDefault: boolean) => {
     setError(null)
@@ -148,48 +153,56 @@ function DataPanel() {
   }
   return (
     <Section title={text.settings.data}>
-      <div className="flex items-center justify-between gap-6 border-(--separator) border-t py-3.5">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-medium text-sm">{text.settings.dataDir}</span>
-          {data && <span className="select-text break-all font-mono text-[12px]">{data.dir}</span>}
-          <span className="text-[12px] text-muted">{text.settings.dataDirHint}</span>
-          {error && <span className="select-text text-[12px] text-(--err)">{error}</span>}
-        </div>
-        <div className="flex flex-none gap-2">
-          {data?.movable && !data.isDefault && (
-            <Button variant="secondary" onPress={() => void change(true)} className={ROW_BUTTON}>
-              <RotateCcw aria-hidden className="m-0 size-[15px]" />
-              {text.settings.resetDir}
+      {!isMobile && (
+        <div className="flex flex-wrap items-center justify-between gap-4 border-(--separator) border-t py-3.5 md:gap-6">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-medium text-sm">{text.settings.dataDir}</span>
+            {data && (
+              <span className="select-text break-all font-mono text-[12px]">{data.dir}</span>
+            )}
+            <span className="text-[12px] text-muted">{text.settings.dataDirHint}</span>
+            {error && <span className="select-text text-[12px] text-(--err)">{error}</span>}
+          </div>
+          <div className="flex flex-none flex-wrap gap-2">
+            {data?.movable && !data.isDefault && (
+              <Button variant="secondary" onPress={() => void change(true)} className={ROW_BUTTON}>
+                <RotateCcw aria-hidden className="m-0 size-[15px]" />
+                {text.settings.resetDir}
+              </Button>
+            )}
+            {data?.movable && (
+              <Button
+                variant="secondary"
+                onPress={() => void change(false)}
+                className={ROW_BUTTON}
+              >
+                <FolderInput aria-hidden className="m-0 size-[15px]" />
+                {text.settings.changeDir}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              onPress={() => {
+                setError(null)
+                openDataDir().catch((e: unknown) =>
+                  setError(`${text.settings.openFailed}: ${toBackendError(e).message}`),
+                )
+              }}
+              className={ROW_BUTTON}
+            >
+              <FolderOpen aria-hidden className="m-0 size-[15px]" />
+              {text.settings.openDir}
             </Button>
-          )}
-          {data?.movable && (
-            <Button variant="secondary" onPress={() => void change(false)} className={ROW_BUTTON}>
-              <FolderInput aria-hidden className="m-0 size-[15px]" />
-              {text.settings.changeDir}
-            </Button>
-          )}
-          <Button
-            variant="secondary"
-            onPress={() => {
-              setError(null)
-              openDataDir().catch((e: unknown) =>
-                setError(`${text.settings.openFailed}: ${toBackendError(e).message}`),
-              )
-            }}
-            className={ROW_BUTTON}
-          >
-            <FolderOpen aria-hidden className="m-0 size-[15px]" />
-            {text.settings.openDir}
-          </Button>
+          </div>
         </div>
-      </div>
+      )}
       <Row title={text.settings.snapshots} hint={text.settings.snapshotsHint} />
       <IconPrefetchRow />
     </Section>
   )
 }
 
-function AppearancePanel() {
+function AppearancePanel({ isMobile }: { isMobile: boolean }) {
   const theme = useAppearanceStore(s => s.theme)
   const glass = useAppearanceStore(s => s.glass)
   const motion = useAppearanceStore(s => s.motion)
@@ -212,7 +225,7 @@ function AppearancePanel() {
         onPick={picked => store().setNumbers(picked)}
         disabledHint={lang === "en" ? text.settings.numbersEnglish : undefined}
       />
-      <CloseWindowRow />
+      {!isMobile && <CloseWindowRow />}
       <Row title={text.settings.glass} hint={text.settings.glassHint}>
         <Switch checked={glass} label={text.settings.glass} onChange={on => store().setGlass(on)} />
       </Row>

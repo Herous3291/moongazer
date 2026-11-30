@@ -80,7 +80,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 function scheduleChecks(delay: number) {
   clearTimeout(timer)
   const { autoCheck, info } = useUpdateStore.getState()
-  if (!autoCheck || !info?.updatesEnabled) return
+  if (!autoCheck || !info?.updatesEnabled || info.mobile) return
   timer = setTimeout(() => {
     void useUpdateStore.getState().check(false)
     scheduleChecks(CHECK_EVERY_MS)
@@ -102,8 +102,8 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   async load() {
     try {
       const info = await getAppInfo()
-      set({ info, status: info.updatesEnabled ? "idle" : "disabled" })
-      scheduleChecks(FIRST_CHECK_MS)
+      set({ info, status: info.updatesEnabled && !info.mobile ? "idle" : "disabled" })
+      if (!info.mobile) scheduleChecks(FIRST_CHECK_MS)
     } catch (error) {
       set({ loadError: toBackendError(error).message })
     }
@@ -111,6 +111,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
 
   /** Automatic checks (manual = false) fail quietly; the next one may work. */
   async check(manual = true) {
+    if (get().info?.mobile) return
     const { status: before, failed, error, route } = get()
     if (["checking", "downloading", "ready", "restarting"].includes(before)) return
     set({ status: "checking", failed: null, error: null })

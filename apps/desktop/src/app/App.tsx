@@ -2,6 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { ToastProvider } from "@heroui/react"
+import { useEffect } from "react"
 import { LogoWarmUp } from "@/components/brand/AnimatedLogo"
 import { AboutPage } from "@/features/about/AboutPage"
 import { UpdateToasts } from "@/features/about/UpdateToasts"
@@ -18,18 +19,27 @@ import { ReminderTimer } from "@/features/reminders/ReminderTimer"
 import { IconPrefetch } from "@/features/settings/IconPrefetch"
 import { SettingsPage } from "@/features/settings/SettingsPage"
 import { AutoStartDialog } from "@/features/sync/AutoStartDialog"
+import { CloudSyncConfigDialog } from "@/features/sync/CloudSyncControl"
 import { SyncEvents } from "@/features/sync/SyncEvents"
 import { WeaponsPage } from "@/features/weapons/WeaponsPage"
 import { WelcomeGuide } from "@/features/welcome/WelcomeGuide"
 import { WishEvents } from "@/features/wishes/WishEvents"
 import { WishesPage } from "@/features/wishes/WishesPage"
 import { useAppearanceStore } from "@/stores/appearanceStore"
+import { useCloudSyncStore } from "@/stores/cloudSyncStore"
+import { useUpdateStore } from "@/stores/updateStore"
 import { AppShell } from "./AppShell"
 import { RestartDialog } from "./RestartDialog"
 
 export function App() {
   // Pages stay mounted once visited, so they start over when how numbers are written changes.
   const numbers = useAppearanceStore(s => s.numbers)
+  const isMobile = useUpdateStore(s => s.info?.mobile ?? false)
+
+  useEffect(() => {
+    void useCloudSyncStore.getState().load()
+  }, [])
+
   return (
     <>
       <AppShell
@@ -48,14 +58,19 @@ export function App() {
         }}
       />
       <ToastProvider placement="bottom end" width={360} />
-      <UpdateToasts />
-      <RestartDialog />
-      <AutoStartDialog />
+      <CloudSyncConfigDialog />
+      {!isMobile && (
+        <>
+          <UpdateToasts />
+          <RestartDialog />
+          <AutoStartDialog />
+          <SyncEvents />
+        </>
+      )}
       <WhatsNewDialog />
       <WelcomeGuide />
       <ReminderTimer />
       <BackgroundEvents />
-      <SyncEvents />
       <WishEvents />
       <IconPrefetch />
       <LogoWarmUp />

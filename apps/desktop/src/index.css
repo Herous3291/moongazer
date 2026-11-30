@@ -790,3 +790,20 @@ button#decorum-tb-close:hover {
 ):hover {
   scrollbar-color: var(--scrollbar-thumb-hover) transparent;
 }
+
+/* Mobile viewport adjustments (360px-430px): comfortable padding and wrapping without horizontal overflow. */
+@media (max-width: 767px) {
+  [data-page] > div {
+    padding: 0.875rem;
+  }
+
+  [data-page] > div > header {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  [data-page] .border-t.flex.items-center.justify-between {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+}
