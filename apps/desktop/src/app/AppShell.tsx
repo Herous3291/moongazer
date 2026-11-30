@@ -156,11 +156,7 @@ export function AppShell({ pages }: Props) {
           <SyncShade />
         </main>
       </div>
-      <MobileTabBar
-        page={page}
-        drawerOpen={drawerOpen}
-        onOpenDrawer={() => setDrawerOpen(true)}
-      />
+      <MobileTabBar page={page} drawerOpen={drawerOpen} onOpenDrawer={() => setDrawerOpen(true)} />
       {drawerOpen && (
         <MobileDrawer
           page={page}
@@ -176,13 +172,7 @@ export function AppShell({ pages }: Props) {
   )
 }
 
-function MobileHeader({
-  isMobile,
-  onOpenDrawer,
-}: {
-  isMobile: boolean
-  onOpenDrawer: () => void
-}) {
+function MobileHeader({ isMobile, onOpenDrawer }: { isMobile: boolean; onOpenDrawer: () => void }) {
   const page = usePage()
   const shown = useShownAccount()
   const faces = useAccountStore(s => s.faces)

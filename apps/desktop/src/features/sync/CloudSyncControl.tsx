@@ -2,15 +2,7 @@
 // Copyright (c) 2026 Capybara_sea
 
 import { AlertDialog, Button } from "@heroui/react"
-import {
-  Cloud,
-  CloudDownload,
-  CloudUpload,
-  Eye,
-  EyeOff,
-  RefreshCw,
-  Settings,
-} from "lucide-react"
+import { Cloud, CloudDownload, CloudUpload, Eye, EyeOff, RefreshCw, Settings } from "lucide-react"
 import { useEffect, useState } from "react"
 import { ROW_BUTTON, Section } from "@/features/settings/parts"
 import { text } from "@/i18n"
@@ -23,7 +15,8 @@ const t = text.cloudSync
 
 const FIELD =
   "flex h-9 items-center gap-2 rounded-[9px] border border-(--field-border) bg-(--field-background) px-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent has-[:focus-visible]:outline-offset-2"
-const INPUT = "min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted"
+const INPUT =
+  "min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted"
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`

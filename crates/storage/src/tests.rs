@@ -851,7 +851,11 @@ fn backup_to_writes_a_standalone_database_and_overwrites_existing() {
     let src_path = dir.0.join("src.db");
     let dest_path = dir.0.join("nested").join("backup.db");
     let mut db = Db::open(&src_path).unwrap();
-    import(&mut db, &export_text(1000, 1, 100_000_001), Check::Confirmed);
+    import(
+        &mut db,
+        &export_text(1000, 1, 100_000_001),
+        Check::Confirmed,
+    );
     db.set_setting("sample", "first").unwrap();
     db.backup_to(&dest_path).unwrap();
 
@@ -860,5 +864,8 @@ fn backup_to_writes_a_standalone_database_and_overwrites_existing() {
 
     let restored = Db::open(&dest_path).unwrap();
     assert_eq!(restored.list().unwrap().len(), 1);
-    assert_eq!(restored.setting("sample").unwrap().as_deref(), Some("second"));
+    assert_eq!(
+        restored.setting("sample").unwrap().as_deref(),
+        Some("second")
+    );
 }

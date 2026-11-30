@@ -1,13 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Capybara_sea
 
-import {
-  call,
-  isNullableNumber,
-  isNumber,
-  isRecord,
-  protocolError,
-} from "@/lib/backend/shared"
+import { call, isNullableNumber, isNumber, isRecord, protocolError } from "@/lib/backend/shared"
 
 export type CloudSyncConfig = {
   url: string

@@ -35,11 +35,11 @@ mod wishes;
 
 #[cfg(desktop)]
 use anyhow::Context;
+use tauri::Manager;
 #[cfg(desktop)]
 use tauri::Theme;
 #[cfg(desktop)]
 use tauri::window::Color;
-use tauri::Manager;
 #[cfg(desktop)]
 use tauri_plugin_decorum::WebviewWindowExt;
 

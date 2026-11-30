@@ -171,11 +171,7 @@ function DataPanel({ isMobile }: { isMobile: boolean }) {
               </Button>
             )}
             {data?.movable && (
-              <Button
-                variant="secondary"
-                onPress={() => void change(false)}
-                className={ROW_BUTTON}
-              >
+              <Button variant="secondary" onPress={() => void change(false)} className={ROW_BUTTON}>
                 <FolderInput aria-hidden className="m-0 size-[15px]" />
                 {text.settings.changeDir}
               </Button>

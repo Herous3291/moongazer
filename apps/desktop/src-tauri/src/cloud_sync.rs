@@ -136,7 +136,7 @@ pub async fn save_cloud_sync_config(
     token: Option<String>,
 ) -> Result<CloudSyncConfigView, CloudSyncError> {
     let normalized = normalize_url(&url)?;
-    let mut config = if normalized.is_empty() {
+    let config = if normalized.is_empty() {
         StoredConfig::default()
     } else {
         let mut current = load_config(&storage)?;
@@ -421,10 +421,7 @@ fn parse_header_i64(headers: &reqwest::header::HeaderMap, name: &str) -> Option<
         .and_then(|text| text.trim().parse().ok())
 }
 
-async fn server_status_error(
-    status: StatusCode,
-    response: reqwest::Response,
-) -> CloudSyncError {
+async fn server_status_error(status: StatusCode, response: reqwest::Response) -> CloudSyncError {
     let detail = response
         .text()
         .await
