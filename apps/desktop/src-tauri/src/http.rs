@@ -17,7 +17,9 @@ const ANDROID_CA_DIRS: &[&str] = &[
 /// Android, system CA certificates loaded from the OS trust directories.
 pub fn client(user_agent: &str, timeout: Duration) -> reqwest::Result<reqwest::Client> {
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let builder = reqwest::Client::builder().user_agent(user_agent).timeout(timeout);
+    let builder = reqwest::Client::builder()
+        .user_agent(user_agent)
+        .timeout(timeout);
     #[cfg(target_os = "android")]
     let builder = builder.tls_certs_only(android_ca_certs());
     builder.build()
